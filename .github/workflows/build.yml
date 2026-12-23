@@ -1,0 +1,36 @@
+name: Build Windows app
+
+on:
+  push:
+    paths: ["*.py", "requirements.txt", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m unittest
+      - run: pyinstaller --onedir --windowed --name MouseRecorder app.py
+      - name: Check that the built app opens its window
+        shell: pwsh
+        run: |
+          $app = Start-Process dist\MouseRecorder\MouseRecorder.exe -PassThru
+          Start-Sleep -Seconds 10
+          $app.Refresh()
+          $title = $app.MainWindowTitle
+          if ($app.HasExited -or $title -ne "Mouse Recorder") {
+            throw "App did not open. Exited: $($app.HasExited), window title: '$title'"
+          }
+          Stop-Process -Id $app.Id
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MouseRecorder-windows
+          path: dist/

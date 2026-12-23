@@ -25,16 +25,18 @@ python app.py
 
 The keys work even when the window is not focused.
 
-## Build a standalone app
+## Windows app (no Python needed)
 
-Run this on the system you want the app for:
+Get `MouseRecorder-windows` from the latest **Build Windows app** run under the Actions tab. Unzip it and run `MouseRecorder\MouseRecorder.exe`. Keep the whole folder together: the `.exe` needs the files next to it.
+
+To build it yourself on Windows:
 
 ```bash
-pip install pyinstaller
-pyinstaller --onefile --windowed --name MouseRecorder app.py
+pip install -r requirements.txt pyinstaller
+pyinstaller --onedir --windowed --name MouseRecorder app.py
 ```
 
-The result is in `dist/`.
+The app folder is `dist/MouseRecorder/`.
 
 ## Platform notes
 
