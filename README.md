@@ -27,7 +27,7 @@ The keys work even when the window is not focused.
 
 ## Windows app (no Python needed)
 
-Get `MouseRecorder-windows` from the latest **Build Windows app** run under the Actions tab. Unzip it and run `MouseRecorder\MouseRecorder.exe`. Keep the whole folder together: the `.exe` needs the files next to it.
+Download `MouseRecorder-windows.zip` from [Releases](../../releases/latest). Unzip it and run `MouseRecorder\MouseRecorder.exe`. Keep the whole folder together: the `.exe` needs the files next to it.
 
 To build it yourself on Windows:
 

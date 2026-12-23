@@ -34,3 +34,29 @@ jobs:
         with:
           name: MouseRecorder-windows
           path: dist/
+
+  release:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: v1.0.0  # change this to publish a new release
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MouseRecorder-windows
+          path: dist
+      - name: Publish the release if this version is new
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "$VERSION already exists, nothing to publish."
+            exit 0
+          fi
+          (cd dist && zip -qr ../MouseRecorder-windows.zip MouseRecorder)
+          gh release create "$VERSION" MouseRecorder-windows.zip \
+            --target "$GITHUB_SHA" \
+            --title "Mouse Recorder $VERSION" \
+            --notes 'Windows app. Unzip and run `MouseRecorder\MouseRecorder.exe`. Keep the folder together. Python is not needed.'
