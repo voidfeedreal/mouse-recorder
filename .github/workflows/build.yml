@@ -2,7 +2,7 @@ name: Build Windows app
 
 on:
   push:
-    paths: ["*.py", "requirements.txt", ".github/workflows/build.yml"]
+    paths: ["*.py", "*.bat", "requirements.txt", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +19,16 @@ jobs:
       - run: pip install -r requirements.txt pyinstaller
       - run: python -m unittest
       - run: pyinstaller --onedir --windowed --name MouseRecorder app.py
+      - name: Add the Start menu script and check that it works
+        shell: pwsh
+        run: |
+          Copy-Item "Add to Start Menu.bat" dist\MouseRecorder\
+          cmd /c '"dist\MouseRecorder\Add to Start Menu.bat" < nul'
+          if ($LASTEXITCODE -ne 0) { throw "Script failed" }
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Mouse Recorder.lnk'
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+          $expected = (Resolve-Path dist\MouseRecorder\MouseRecorder.exe).Path
+          if ($target -ne $expected) { throw "Shortcut points to '$target', expected '$expected'" }
       - name: Check that the built app opens its window
         shell: pwsh
         run: |
@@ -41,7 +51,7 @@ jobs:
     permissions:
       contents: write
     env:
-      VERSION: v1.0.0  # change this to publish a new release
+      VERSION: v1.0.1  # change this to publish a new release
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -59,4 +69,4 @@ jobs:
           gh release create "$VERSION" MouseRecorder-windows.zip \
             --target "$GITHUB_SHA" \
             --title "Mouse Recorder $VERSION" \
-            --notes 'Windows app. Unzip and run `MouseRecorder\MouseRecorder.exe`. Keep the folder together. Python is not needed.'
+            --notes 'Windows app. Unzip and run `MouseRecorder\MouseRecorder.exe`. Keep the folder together. To find it in Windows search, run `Add to Start Menu.bat`. Python is not needed.'
