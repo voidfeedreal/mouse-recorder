@@ -1,0 +1,72 @@
+name: Build Windows app
+
+on:
+  push:
+    paths: ["*.py", "*.bat", "requirements.txt", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m unittest
+      - run: pyinstaller --onedir --windowed --name MouseRecorder app.py
+      - name: Add the Start menu script and check that it works
+        shell: pwsh
+        run: |
+          Copy-Item "Add to Start Menu.bat" dist\MouseRecorder\
+          cmd /c '"dist\MouseRecorder\Add to Start Menu.bat" < nul'
+          if ($LASTEXITCODE -ne 0) { throw "Script failed" }
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Mouse Recorder.lnk'
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+          $expected = (Resolve-Path dist\MouseRecorder\MouseRecorder.exe).Path
+          if ($target -ne $expected) { throw "Shortcut points to '$target', expected '$expected'" }
+      - name: Check that the built app opens its window
+        shell: pwsh
+        run: |
+          $app = Start-Process dist\MouseRecorder\MouseRecorder.exe -PassThru
+          Start-Sleep -Seconds 10
+          $app.Refresh()
+          $title = $app.MainWindowTitle
+          if ($app.HasExited -or $title -ne "Mouse Recorder") {
+            throw "App did not open. Exited: $($app.HasExited), window title: '$title'"
+          }
+          Stop-Process -Id $app.Id
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MouseRecorder-windows
+          path: dist/
+
+  release:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: v1.0.1  # change this to publish a new release
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MouseRecorder-windows
+          path: dist
+      - name: Publish the release if this version is new
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "$VERSION already exists, nothing to publish."
+            exit 0
+          fi
+          (cd dist && zip -qr ../MouseRecorder-windows.zip MouseRecorder)
+          gh release create "$VERSION" MouseRecorder-windows.zip \
+            --target "$GITHUB_SHA" \
+            --title "Mouse Recorder $VERSION" \
+            --notes 'Windows app. Unzip and run `MouseRecorder\MouseRecorder.exe`. Keep the folder together. To find it in Windows search, run `Add to Start Menu.bat`. Python is not needed.'
